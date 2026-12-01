@@ -1,19 +1,11 @@
 /**
- * In development, always use same-origin `/api/*` so Vite's dev server can proxy
- * to the FastAPI backend. This avoids CORS issues and browser "Load failed" when
- * cross-origin requests to localhost:8000 are blocked or the env URL is wrong.
- * Production builds use VITE_API_URL (e.g. your Render API).
+ * The API lives on the same origin under /api: a Vercel Function in production and
+ * the Vite dev proxy (to FastAPI on port 8000) locally. So every path is relative.
  */
-function getApiBase() {
-  if (import.meta.env.DEV) {
-    return "";
-  }
-  return (import.meta.env.VITE_API_URL || "").replace(/\/$/, "").trim();
-}
+export const MAX_UPLOAD_MB = 4;
 
 async function apiFetch(path, options) {
-  const base = getApiBase();
-  const url = path.startsWith("/") ? `${base}${path}` : `${base}/${path}`;
+  const url = path.startsWith("/") ? path : `/${path}`;
   let r;
   try {
     r = await fetch(url, options);
@@ -25,7 +17,9 @@ async function apiFetch(path, options) {
       );
     if (networkLike || e instanceof TypeError) {
       throw new Error(
-        "Cannot reach the API. Start the backend on port 8000: cd backend && source .venv/bin/activate && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+        import.meta.env.DEV
+          ? "Cannot reach the API. Start the backend on port 8000: cd backend && source .venv/bin/activate && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+          : "Cannot reach the server. Check your connection and try again."
       );
     }
     throw e;

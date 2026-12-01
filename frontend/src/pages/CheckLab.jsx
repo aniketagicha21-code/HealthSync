@@ -5,7 +5,7 @@ import Footer from "../components/Footer.jsx";
 import Navbar from "../components/Navbar.jsx";
 import UploadZone from "../components/UploadZone.jsx";
 import { useClientId } from "../hooks/useClientId.js";
-import { analyzePdf } from "../lib/api.js";
+import { MAX_UPLOAD_MB, analyzePdf } from "../lib/api.js";
 
 export default function CheckLab() {
   const navigate = useNavigate();
@@ -15,6 +15,13 @@ export default function CheckLab() {
 
   const onFile = async (file) => {
     setUploadError(null);
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+      setUploadError(
+        `This PDF is ${mb} MB. The maximum is ${MAX_UPLOAD_MB} MB. Try a smaller export or a single report.`
+      );
+      return;
+    }
     setBusy(true);
     try {
       const uid = userId || (await ensureUser());

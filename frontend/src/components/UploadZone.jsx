@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { useCallback, useRef, useState } from "react";
+import { MAX_UPLOAD_MB } from "../lib/api.js";
 
 export default function UploadZone({
   disabled,
@@ -39,7 +40,7 @@ export default function UploadZone({
             Upload your lab PDF
           </h2>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Text-based PDFs work best. Max 15 MB.
+            Text-based PDFs work best. Max {MAX_UPLOAD_MB} MB.
           </p>
         </div>
       </div>
