@@ -1,0 +1,16 @@
+# Never upload local secrets or editor/agent settings
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.claude
+# Not needed by the Vercel build or the Python function
+docker-compose.yml
+render.yaml
+scripts
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.venv

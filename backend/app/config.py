@@ -13,7 +13,8 @@ class Settings(BaseSettings):
         return (v or "").strip()
     openai_api_key: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
-    max_upload_mb: int = 15
+    # Vercel rejects request bodies over 4.5 MB, so uploads are capped at 4 MB.
+    max_upload_mb: int = 4
 
     @property
     def cors_origin_list(self) -> list[str]:

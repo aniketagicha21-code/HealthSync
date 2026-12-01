@@ -33,7 +33,10 @@ async def analyze_report(
     if len(raw) > MAX_BYTES:
         raise HTTPException(
             status_code=413,
-            detail=f"File too large. Maximum size is {settings.max_upload_mb} MB",
+            detail=(
+                f"This PDF is {len(raw) / (1024 * 1024):.1f} MB. The maximum is "
+                f"{settings.max_upload_mb} MB. Try a smaller export or a single report."
+            ),
         )
     if not raw.startswith(PDF_MAGIC):
         raise HTTPException(status_code=400, detail="Invalid PDF file")
