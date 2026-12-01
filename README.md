@@ -1,6 +1,6 @@
 # HealthSync
 
-Full-stack lab report analyzer: PDF text extraction (pdfplumber), structured analysis (GPT-4o), PostgreSQL history, React dashboard.
+Full-stack lab report analyzer: PDF text extraction (pdfplumber), structured analysis (GPT-4o), PostgreSQL history, React dashboard. Deployed as one Vercel project (React + FastAPI as a Python Function) with Neon Postgres.
 
 ## Local development
 
@@ -41,14 +41,9 @@ API docs: http://localhost:8000/docs
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local
 ```
 
-Ensure `frontend/.env.local` contains:
-
-```
-VITE_API_URL=http://localhost:8000
-```
+The frontend calls relative `/api` paths; in dev, Vite proxies them to the backend on port 8000. No frontend env vars are needed.
 
 ```bash
 npm run dev
@@ -60,56 +55,29 @@ App: http://localhost:5173
 
 | Variable | Where | Example |
 |----------|--------|---------|
-| `DATABASE_URL` | Backend | Local: `postgresql://postgres:postgres@127.0.0.1:5433/healthsync`. Production: from **Render Postgres** (see below). |
+| `DATABASE_URL` | Backend | Local: `postgresql://postgres:postgres@127.0.0.1:5433/healthsync`. Production: Neon's **pooled** URL, set by the Vercel Neon integration. |
 | `OPENAI_API_KEY` | Backend | `sk-proj-...` |
-| `CORS_ORIGINS` | Backend | Comma-separated origins, no spaces after commas |
-| `MAX_UPLOAD_MB` | Backend | `15` |
-| `VITE_API_URL` | Vercel (build-time) | `https://your-service.onrender.com` — **no trailing slash** |
+| `MAX_UPLOAD_MB` | Backend (optional) | Default `4`. Must stay under Vercel's 4.5 MB request-body limit. |
+| `CORS_ORIGINS` | Backend (optional) | Only needed if the UI is served from a different origin than the API (not the case on Vercel). |
 
-### Production `DATABASE_URL` (Render Postgres)
+## Production deployment — Vercel + Neon
 
-Use **Render managed PostgreSQL**. The URL Render provides (internal or external) is a normal `postgresql://…` string, usually including TLS (`sslmode=require`). Paste it as **`DATABASE_URL`** on the web service, or use **`render.yaml`** so it is wired with `fromDatabase` (no Supabase-specific options or rewrites in app code).
+The whole app is **one Vercel project** (`health-sync`) on one domain:
 
-## Production deployment
+- **Frontend:** `frontend/` is built with Vite and served as static files.
+- **Backend:** `api/index.py` exposes the FastAPI app as a **Vercel Python Function**. `vercel.json` rewrites `/api/*` to it, so the browser calls the API on the same origin: no CORS and no separate API URL.
+- **Database:** **Neon** serverless Postgres via the Vercel Neon integration, which sets `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct, for `pg_dump`/`pg_restore` and migrations). On Vercel the app uses SQLAlchemy's `NullPool` and lets Neon's PgBouncer pool connections, since function instances are short-lived.
 
-**Stack:** React on **Vercel**, FastAPI + **Render Postgres** on **Render**.
+Setup:
 
-### Step 1 — Push to GitHub
+1. Import the repo into Vercel with **Root Directory** = repository root (build settings come from `vercel.json`).
+2. Connect **Neon** (Storage → Neon) for Production and Preview.
+3. Set `OPENAI_API_KEY` for Production and Preview.
+4. Deploy, then check `https://<your-domain>/api/health`.
 
-```bash
-git add .
-git commit -m "HealthSync: full stack for production deploy"
-git branch -M main
-git remote add origin https://github.com/aniketagicha21-code/HealthSync.git   # if not set
-git push -u origin main
-```
+**Uploads:** Vercel limits function request bodies to 4.5 MB, so PDFs are capped at **4 MB**. The frontend checks the size before uploading and the API rejects larger files with a clear message. Typical lab reports are a few KB to a few hundred KB.
 
-### Step 2 — Deploy with Blueprint (`render.yaml`)
-
-1. [Render Dashboard](https://dashboard.render.com) → **New** → **Blueprint**.
-2. Connect repo **`aniketagicha21-code/HealthSync`**, branch **`main`**.
-3. The blueprint creates **Render Postgres** (`healthsync-db`, **Basic** plan in YAML — change `plan` in `render.yaml` if you need another tier) and **healthsync-api** with **`DATABASE_URL`** from that database.
-4. Set **sync** secrets on the web service: **`OPENAI_API_KEY`**, **`CORS_ORIGINS`** (your Vercel origins, comma-separated).
-5. Deploy and confirm **GET** `https://<your-render-service>/api/health` returns JSON.
-
-**Already have a Postgres instance?** Remove the `databases:` block from `render.yaml` and set **`DATABASE_URL`** manually to Render’s connection string (or use `fromDatabase` pointing at an existing database name in your Render account per [Blueprint spec](https://render.com/docs/blueprint-spec)).
-
-**Cold starts:** Free Render web services spin down after inactivity; the first request may take ~30–60s.
-
-### Step 3 — Frontend (Vercel)
-
-1. [Vercel Dashboard](https://vercel.com) → **Add New…** → **Project** → import the repo.
-2. **Root Directory:** `frontend`.
-3. **Environment Variables:** **`VITE_API_URL`** = your Render API base URL (no trailing slash).
-4. Deploy.
-
-### Step 4 — CORS
-
-**`CORS_ORIGINS`** on **healthsync-api** must include every browser origin (production + preview + custom domains).
-
-### Step 5 — Verify
-
-Upload a PDF, open results and **History**; if the API errors, check Render logs and **`CORS_ORIGINS`**.
+The `render.yaml`, `backend/Procfile` and `backend/uvicorn_log_render.json` files from the earlier Render deployment are kept for reference but are no longer used.
 
 ## License
 
